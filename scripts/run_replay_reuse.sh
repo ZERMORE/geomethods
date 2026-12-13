@@ -65,14 +65,20 @@ exec 9>"$out.lock"
 flock -n 9 || { echo "Output already locked: $out" >&2; exit 1; }
 
 export HF_HUB_OFFLINE=1 HF_DATASETS_OFFLINE=1 PYTHONUNBUFFERED=1
+export OMP_NUM_THREADS="${OMP_NUM_THREADS:-4}" MKL_NUM_THREADS="${MKL_NUM_THREADS:-4}" OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-4}"
+
 model_args=()
 if [[ -n "$ckpt" ]]; then
   model_args=(--model "$ckpt")
 fi
+q_args=()
+if [[ -f "$qdir/questions.json" ]]; then
+  q_args=(--questions "$qdir")
+fi
 
-python -m geomethods replay \
+python -u -m geomethods replay \
   --source "$src" \
-  --questions "$qdir" \
+  "${q_args[@]}" \
   --config "$cfg" \
   --output "$out" \
   --device "${DEVICE:-cuda}" \

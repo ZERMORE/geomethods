@@ -15,17 +15,16 @@ Standalone research codebase for analyzing **decision stability and perturbation
 5. **2D Quadrant Triage & Unbiased Aggregation (`geomethods/scoring/{quadrant,aggregation}.py`)**:
    $(H_t, \mathcal{F}_t)$ 2D separation of *fragile low-entropy errors* vs. *critical bifurcations* vs. *benign high-entropy phrasing*, aggregated via length-unbiased `ema_top_p`, `loru_relative_rank`, and `semantic_step_max`, evaluated on both full and untruncated subsets, length buckets, and confidence quartiles (Q1–Q4).
 
-## Server Quickstart (`ood-repro` env)
+## Server Quickstart (`ood-qwen3` / `ood-repro` env)
 
 ```bash
 cd ~/projects/geomethods
-conda activate ood-repro
+conda activate ood-qwen3   # Qwen3 使用 ood-qwen3；Qwen2.5 使用 ood-repro
 pip install -e . --no-deps
 pytest -q
 
 export DATA_ROOT=/mnt/data/wxh/wdl
-export QWEN3_MODEL_PATH=/path/to/Qwen3-8B
-export QWEN25_MODEL_PATH=/path/to/Qwen2.5-7B-Instruct
+# 无需手动指定 MODEL_PATH，脚本会自动从 OODmethod 的 full-math-fisher-v1/manifest.json 读取服务器权重路径
 
 # 1. Smoke test reusing OODmethod Qwen3 MATH generated rows (4 fit + 8 test)
 CUDA_VISIBLE_DEVICES=0 bash scripts/run_replay_reuse.sh smoke qwen3 math
