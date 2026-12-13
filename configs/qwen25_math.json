@@ -1,0 +1,11 @@
+{
+  "name": "qwen25_math",
+  "model_type": "qwen2",
+  "task": "math",
+  "top_k": 20,
+  "noise_alphas": [0.05, 0.1, 0.2],
+  "tapped_layer_offsets": [-12, -8, -4, -2, -1],
+  "conflict_layer_offsets": [-4, -3, -2, -1],
+  "chunk_size": 32,
+  "dtype": "bfloat16"
+}
