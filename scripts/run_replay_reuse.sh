@@ -82,7 +82,11 @@ if [[ -f "$qdir/questions.json" ]]; then
   q_args=(--questions "$qdir")
 fi
 
-python -u -m geomethods replay \
+extra=()
+if [[ "${CONE_ONLY:-0}" == 1 ]]; then
+  extra+=(--cone-only)
+fi
+python -u -m geomethods replay "${extra[@]}" \
   --source "$src" \
   "${q_args[@]}" \
   --config "$cfg" \
@@ -90,6 +94,9 @@ python -u -m geomethods replay \
   --device "${DEVICE:-cuda}" \
   "${limits[@]}" "${model_args[@]}"
 
+if [[ "${CONE_ONLY:-0}" == 1 ]]; then
+  exit 0
+fi
 boot="${BOOTSTRAP:-1000}"
 if [[ "$phase" == smoke ]]; then
   boot=0

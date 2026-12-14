@@ -56,6 +56,9 @@ def cmd_replay(args: argparse.Namespace) -> None:
         min_difficulty=args.min_difficulty,
         seed=args.seed,
     )
+    if args.cone_only:
+        # Filter after deduplication to preserve the original test selection.
+        records = [r for r in records if r["split"] == "test"]
     if not records:
         raise ValueError("No eligible records found to replay")
 
@@ -70,8 +73,13 @@ def cmd_replay(args: argparse.Namespace) -> None:
     chunk_size = args.chunk or cfg.get("chunk_size", 32)
     dtype = cfg.get("dtype", "bfloat16")
 
+    if args.cone_only:
+        tapped_offsets = conflict_offsets = ()
+        if top_k < 2:
+            raise ValueError("Cone P0 requires top_k >= 2")
     settings = {
         "geomethods_version": __version__,
+        "cone_p0_schema": 1,
         "source": meta,
         "model_path": str(Path(model_path).resolve()),
         "top_k": top_k,
@@ -82,6 +90,8 @@ def cmd_replay(args: argparse.Namespace) -> None:
         "dtype": dtype,
         "selection_ids": [r["id"] for r in records],
     }
+    if args.cone_only:
+        settings["cone_only"] = True
     signature = digest(settings)
     manifest_path = out / "manifest.json"
     index_path = out / "index.jsonl"
@@ -100,11 +110,15 @@ def cmd_replay(args: argparse.Namespace) -> None:
     elif out.exists() and any(out.iterdir()):
         raise ValueError("Nonempty output directory without manifest.json")
 
+    if args.cone_only and manifest_path.exists() and old.get("complete") and len(done_ids) == len(records):
+        print(f"Already complete: {out}")
+        return
     feat_dir.mkdir(parents=True, exist_ok=True)
     model, tokenizer = load_hf_model(model_path, dtype=dtype, device=args.device, local_files_only=True)
     extractor = StabilityExtractor(
         model,
         top_k=top_k,
+        cone_only=args.cone_only,
         noise_alphas=alphas,
         tapped_layer_offsets=tapped_offsets,
         conflict_layer_offsets=conflict_offsets,
@@ -130,7 +144,8 @@ def cmd_replay(args: argparse.Namespace) -> None:
             rec["generated_token_ids"],
             chunk_size=chunk_size,
         )
-        channels["newline_mask"] = _newline_mask(tokenizer, rec["generated_token_ids"]).astype(np.uint8)
+        if not args.cone_only:
+            channels["newline_mask"] = _newline_mask(tokenizer, rec["generated_token_ids"]).astype(np.uint8)
         feat_name = f"{digest(rec['id'])}.npz"
         np.savez_compressed(feat_dir / feat_name, **channels)
 
@@ -402,6 +417,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--config", type=Path, default=None)
     p_rep.add_argument("--model", type=Path, default=None)
     p_rep.add_argument("--output", type=Path, required=True)
+    p_rep.add_argument("--cone-only", action="store_true", help="Replay only test trajectories and save P0 cone metrics")
     p_rep.add_argument("--chunk", type=int, default=None)
     p_rep.add_argument("--top-k", type=int, default=None)
     p_rep.add_argument("--fit-limit", type=int, default=None)

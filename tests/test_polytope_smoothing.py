@@ -58,3 +58,25 @@ def test_smoothing_drift_increases_with_noise_and_high_norm_competitor():
     assert out["smooth_kl_drift_a20"].item() >= out["smooth_kl_drift_a05"].item()
     assert out["smooth_entropy_drift_a20"].item() >= out["smooth_entropy_drift_a05"].item()
     assert out["critical_sigma_entropy"].item() > 0.0
+
+
+def test_cone_p0_shared_winner_and_scale():
+    logits = torch.tensor([[1., 0., 0.], [30., 0., 0.]])
+    out = compute_polytope_stability(logits, logits.softmax(-1),
+                                     torch.eye(3).repeat(2, 1, 1), torch.ones(2))
+    torch.testing.assert_close(out['cone_weight_pr'], torch.tensor([2., 2.]))
+    torch.testing.assert_close(out['cone_stable'], torch.tensor([1.6, 1.6]))
+    torch.testing.assert_close(out['cone_null'], out['cone_stable'])
+    torch.testing.assert_close(out['cone_angle_residual'], torch.zeros(2))
+    torch.testing.assert_close(out['cone_fallback'], torch.tensor([0., 1.]))
+    torch.testing.assert_close(out['cone_effective_dim'], torch.tensor([1.6, 1.]))
+
+
+def test_cone_p0_fixed_weight_angle_change():
+    logits = torch.tensor([[1., 0., 0.]]).repeat(2, 1)
+    weights = torch.tensor([[[0., 0.], [1., 0.], [0., 1.]],
+                            [[0., 0.], [1., 0.], [1., 0.]]])
+    out = compute_polytope_stability(logits, logits.softmax(-1), weights, torch.ones(2))
+    torch.testing.assert_close(out['cone_weight_pr'], torch.tensor([2., 2.]))
+    torch.testing.assert_close(out['cone_stable'], torch.tensor([2., 1.]))
+    torch.testing.assert_close(out['cone_angle_residual'], torch.tensor([-.125, .375]))

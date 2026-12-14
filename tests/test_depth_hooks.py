@@ -103,6 +103,14 @@ def test_single_pass_replay_chunk_invariance(monkeypatch):
     res_chunk2 = replay_trajectory(extractor, prompt, gen, chunk_size=2)
     res_chunk8 = replay_trajectory(extractor, prompt, gen, chunk_size=8)
 
+    lite = StabilityExtractor(model, top_k=extractor.top_k, cone_only=True)
+    assert not lite.tapped_layers and not lite.conflict_layers
+    scores = replay_trajectory(lite, prompt, gen, chunk_size=2)
+    assert set(scores) == {"cone_effective_dim", "cone_stable", "cone_weight_pr",
+                           "cone_null", "cone_angle_residual", "cone_uniform_pr", "cone_fallback"}
+    for key, values in scores.items():
+        torch.testing.assert_close(values, res_chunk2[key], rtol=1e-6, atol=1e-6)
+
     expected_keys = {
         "shannon_entropy",
         "entropy_grad_norm",
