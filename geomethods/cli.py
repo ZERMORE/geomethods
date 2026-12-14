@@ -392,6 +392,32 @@ def cmd_test_time(args: argparse.Namespace) -> None:
     print(f"Test-Time evaluation saved -> {args.output}")
 
 
+def cmd_cone_ablate(args: argparse.Namespace) -> None:
+    from .cone_ablation import analyze_cone_ablation, run_cone_ablation_replay
+
+    run_cone_ablation_replay(
+        source=args.source,
+        questions=args.questions,
+        config=args.config,
+        model_path=args.model,
+        output=args.output,
+        chunk=args.chunk,
+        top_k=args.top_k,
+        fit_limit=args.fit_limit,
+        test_limit=args.test_limit,
+        device=args.device,
+        seed=args.seed,
+    )
+    if args.bootstrap > 0:
+        analyze_cone_ablation(args.output, bootstrap=args.bootstrap, seed=args.seed)
+
+
+def cmd_cone_analyze(args: argparse.Namespace) -> None:
+    from .cone_ablation import analyze_cone_ablation
+
+    analyze_cone_ablation(args.output, bootstrap=args.bootstrap, seed=args.seed)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="geomethods", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -421,6 +447,25 @@ def build_parser() -> argparse.ArgumentParser:
     p_tt.add_argument("--beta", type=float, default=2.0)
     p_tt.add_argument("--output", type=Path, required=True)
 
+    p_ca = sub.add_parser("cone-ablate", help="Run hook-free P0 cone weight-vs-angle ablation replay")
+    p_ca.add_argument("--source", type=Path, required=True)
+    p_ca.add_argument("--questions", type=Path, default=None)
+    p_ca.add_argument("--config", type=Path, default=None)
+    p_ca.add_argument("--model", type=Path, default=None)
+    p_ca.add_argument("--output", type=Path, required=True)
+    p_ca.add_argument("--chunk", type=int, default=None)
+    p_ca.add_argument("--top-k", type=int, default=None)
+    p_ca.add_argument("--fit-limit", type=int, default=None)
+    p_ca.add_argument("--test-limit", type=int, default=None)
+    p_ca.add_argument("--device", default="cuda")
+    p_ca.add_argument("--bootstrap", type=int, default=1000)
+    p_ca.add_argument("--seed", type=int, default=42)
+
+    p_can = sub.add_parser("cone-analyze", help="CPU-only P0 cone ablation statistical analysis")
+    p_can.add_argument("--output", type=Path, required=True)
+    p_can.add_argument("--bootstrap", type=int, default=1000)
+    p_can.add_argument("--seed", type=int, default=0)
+
     return parser
 
 
@@ -432,6 +477,10 @@ def main() -> None:
         cmd_analyze(args)
     elif args.command == "test-time":
         cmd_test_time(args)
+    elif args.command == "cone-ablate":
+        cmd_cone_ablate(args)
+    elif args.command == "cone-analyze":
+        cmd_cone_analyze(args)
 
 
 if __name__ == "__main__":
