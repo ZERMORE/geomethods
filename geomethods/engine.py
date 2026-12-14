@@ -67,7 +67,6 @@ class StabilityExtractor:
         model: Any,
         *,
         top_k: int = 20,
-        cone_only: bool = False,
         noise_alphas: tuple[float, ...] = (0.05, 0.1, 0.2),
         tapped_layer_offsets: tuple[int, ...] = (-12, -8, -4, -2, -1),
         conflict_layer_offsets: tuple[int, ...] = (-4, -3, -2, -1),
@@ -80,12 +79,6 @@ class StabilityExtractor:
         self.hidden_dim = int(self.weight.shape[1])
         self.top_k = min(top_k, int(self.weight.shape[0]))
         self.noise_alphas = tuple(noise_alphas)
-
-        self.cone_only = cone_only
-        if cone_only:
-            self.tapped_layers = []
-            self.conflict_layers = []
-            return
 
         tapped = resolve_layer_indices(self.num_layers, tapped_layer_offsets)
         if self.num_layers not in tapped:
@@ -109,15 +102,6 @@ class StabilityExtractor:
         """Compute all metric channels on a batch of token positions [B, ...]."""
         logits_f = logits_final.float()
         logp_final = logits_f.log_softmax(dim=-1)
-        if self.cone_only:
-            values, idx = logits_f.topk(self.top_k, dim=-1)
-            # Keep full-vocabulary normalization for the original fallback threshold.
-            scores = compute_polytope_stability(
-                values, logp_final.gather(-1, idx).exp(), self.weight[idx],
-                None, cone_only=True,
-            )
-            return {k: v.cpu().numpy() for k, v in scores.items()}
-
         probs_final = logp_final.exp()
         z_norm = z_final.float().norm(dim=-1)
 
@@ -230,11 +214,6 @@ def replay_trajectory(
                 take = slice(take_start, None)
                 z_slice = out.last_hidden_state[0, take]
                 logits_slice = extractor.head(z_slice)
-
-                if extractor.cone_only:
-                    chunks_out.append(extractor.score_batch(z_slice, logits_slice, {}, {}, {}))
-                    del out
-                    continue
 
                 gen_start = (start + take_start) - first_gen_pos
                 gen_end = gen_start + z_slice.shape[0]
