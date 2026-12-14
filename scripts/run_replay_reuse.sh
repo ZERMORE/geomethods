@@ -30,8 +30,14 @@ case "$model/$task" in
     src="$src_root/qwen3-omni"
     qdir="$q_root/omni"
     ;;
+  llama31/math)
+    cfg="configs/llama31_math.json"
+    ckpt="${LLAMA31_MODEL_PATH:-}"
+    src="$src_root/llama31-math"
+    qdir="$q_root/math"
+    ;;
   *)
-    echo "Supported model/task: qwen3 math, qwen25 math, qwen3 omni" >&2
+    echo "Supported model/task: qwen3 math, qwen25 math, qwen3 omni, llama31 math" >&2
     exit 2
     ;;
 esac
@@ -55,7 +61,7 @@ case "$phase" in
     exec python -m geomethods analyze --output "$out" --bootstrap "${BOOTSTRAP:-1000}"
     ;;
   *)
-    echo "Usage: bash scripts/run_replay_reuse.sh {smoke|pilot|full|analyze} {qwen3|qwen25} {math|omni} [smoke|pilot|full]" >&2
+    echo "Usage: bash scripts/run_replay_reuse.sh {smoke|pilot|full|analyze} {qwen3|qwen25|llama31} {math|omni} [smoke|pilot|full]" >&2
     exit 2
     ;;
 esac
